@@ -78,6 +78,26 @@ even_floor(std::unsigned_integral auto n) noexcept
     return n & (~decltype(n){1});
 }
 
+template <std::size_t I, typename T, std::size_t N>
+    requires (I < N && 0 < N)
+[[nodiscard]] constexpr std::array<T, N - 1>
+remove_element(const std::array<T, N>& arr)
+{
+    return zest::concatenate(
+            zest::take_first<I>(arr),
+            zest::take_last<N - I - 1>(arr));
+}
+
+template <std::size_t I, typename T, std::size_t N>
+    requires (I < N && 0 < N)
+[[nodiscard]] constexpr std::array<T, N>
+replace_element(const std::array<T, N>& arr, T replacement)
+{
+    auto res = arr;
+    res[I] = replacement;
+    return res;
+}
+
 namespace detail
 {
 

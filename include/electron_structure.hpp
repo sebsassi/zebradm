@@ -21,6 +21,8 @@ SOFTWARE.
 */
 #pragma once
 
+#include <zest/sh_glq_transformer.hpp>
+
 #include "units.hpp"
 #include "utility.hpp"
 #include "vector.hpp"
@@ -259,7 +261,44 @@ template <>
 class EELSTransformer<RespType::aniso>
 {
 public:
+    void forward_transform(
+        auto&& eels_function, QuantityOf<energy> auto energy_loss,
+        QuantityOf<momentum_transfer> auto qmin,
+        QuantityOf<momentum_transfer> auto qmax,
+        LegendreShellSpan<double> expansion)
+    {
+        assert(energy_loss >= 0);
+        assert(qmax > qmin);
+        const std::size_t legendre_order = expansion.extents().first[0];
+        const std::size_t sh_order = expansion.extents().second;
+        m_legendre_transformer.resize(legendre_order);
+        std::span nodes = m_legendre_transformer.nodes();
+        for (std::size_t i = 0; i < nodes.size(); ++i)
+        {
+            const double node = nodes[i];
+            auto sfunc = [&](double lon, double colat){
+
+                const quantity qrad = util::SymmetricUnitInterval::map_to(node, qmin, qmax);
+                const quantity q = la::Vector<double, 3>{
+                    std::sin(colat)*std::cos(lon),
+                    std::sin(colat)*std::sin(lon),
+                    std::cos(colat)
+                }*qrad;
+                return std::forward<decltype(eels_function)>(eels_function)(energy_loss, q);
+            };
+            m_sh_transformer.forward_transform(sfunc, m_sh_vector[i]);
+        }
+        auto flattened_sh
+            = m_sh_vector.view_as(zest::DynamicTensorShape<2>{nodes.size(), m_sh_vector[0].size()});
+        auto flattened_expansion
+            = expansion.view_as(zest::DynamicTensorShape<2>{legendre_order, m_sh_vector[0].size()});
+        m_legendre_transformer.forward_transform(flattened_sh, flattened_expansion);
+    };
+
 private:
+    legendre::GLQTransformer m_legendre_transformer;
+    zest::st::SHTransformer<zest::st::Geo> m_sh_transformer;
+    SHExpansionVector<double> m_sh_vector;
     ZernikeTransformer m_zernike_transformer;
 };
 
