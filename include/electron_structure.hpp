@@ -270,7 +270,7 @@ public:
         assert(energy_loss >= 0);
         assert(qmax > qmin);
         const std::size_t legendre_order = expansion.extents().first[0];
-        const std::size_t sh_order = expansion.extents().second;
+        const std::size_t sh_order = expansion.extents().second.first;
         m_legendre_transformer.resize(legendre_order);
         std::span nodes = m_legendre_transformer.nodes();
         for (std::size_t i = 0; i < nodes.size(); ++i)
@@ -278,13 +278,13 @@ public:
             const double node = nodes[i];
             auto sfunc = [&](double lon, double colat){
 
-                const quantity qrad = util::SymmetricUnitInterval::map_to(node, qmin, qmax);
-                const quantity q = la::Vector<double, 3>{
+                const quantity q = util::SymmetricUnitInterval::map_to(node, qmin, qmax);
+                const quantity q_vec = la::Vector<double, 3>{
                     std::sin(colat)*std::cos(lon),
                     std::sin(colat)*std::sin(lon),
                     std::cos(colat)
-                }*qrad;
-                return std::forward<decltype(eels_function)>(eels_function)(energy_loss, q);
+                }*q;
+                return std::forward<decltype(eels_function)>(eels_function)(energy_loss, q_vec);
             };
             m_sh_transformer.forward_transform(sfunc, m_sh_vector[i]);
         }
@@ -294,6 +294,41 @@ public:
             = expansion.view_as(zest::DynamicTensorShape<2>{legendre_order, m_sh_vector[0].size()});
         m_legendre_transformer.forward_transform(flattened_sh, flattened_expansion);
     };
+
+    [[nodiscard]] LegendreShellExpansion<double> forward_transform(
+        auto&& eels_function, QuantityOf<energy> auto energy_loss,
+        QuantityOf<momentum_transfer> auto qmin,
+        QuantityOf<momentum_transfer> auto qmax,
+        std::size_t radial_order, std::size_t spherical_order)
+    {
+        assert(energy_loss >= 0);
+        assert(qmax > qmin);
+        LegendreShellExpansion<double> expansion{radial_order, spherical_order};
+        forward_transform(
+                std::forward<decltype(eels_function)>(eels_function),
+                energy_loss, qmin, qmax, expansion);
+        return expansion;
+    }
+
+    void forward_transform(
+        auto&& eels_function, QuantityOf<energy> auto energy_loss,
+        QuantityOf<momentum_transfer> auto qmax,
+        ZernikeSpan<double> expansion)
+    {
+        assert(energy_loss >= 0);
+        assert(qmax > 0);
+        m_zernike_transformer.forward_transform(
+            [&](double lon, double colat, decltype(qmax) q){
+                const quantity q_vec = la::Vector<double, 3>{
+                    std::sin(colat)*std::cos(lon),
+                    std::sin(colat)*std::sin(lon),
+                    std::cos(colat)
+                }*q;
+                return std::forward<decltype(eels_function)>(eels_function)(energy_loss, q_vec);
+            },
+            qmax,
+            expansion.flatten());
+    }
 
 private:
     legendre::GLQTransformer m_legendre_transformer;

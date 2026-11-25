@@ -42,27 +42,84 @@ namespace zdm::util
 template <typename T>
 struct Interval
 {
-    T min;
-    T max;
+    using value_type = T;
+
+    T begin;
+    T end;
+
+    [[nodiscard]] constexpr T length() const noexcept { return end - begin; }
+    [[nodiscard]] constexpr T midpoint() const noexcept { return 0.5*(end + begin); }
+
+    [[nodiscard]] constexpr auto
+    mapping_to(auto interval) noexcept
+        requires std::same_as<decltype(interval), Interval<typename decltype(interval)::value_type>>
+    {
+        const auto slope = interval.length()/length();
+        const auto shift = interval.begin - slope*begin;
+        return [=](T x) { return shift + slope*x; };
+    }
+
+    [[nodiscard]] constexpr auto
+    map_to(T x, auto interval)
+        requires std::same_as<decltype(interval), Interval<typename decltype(interval)::value_type>>
+    {
+        return mapping_to(interval)(x);
+    }
 };
 
 struct UnitInterval
 {
+    static constexpr double begin = 0.0;
+    static constexpr double end = 1.0;
+
     [[nodiscard]] static constexpr auto
-    map_to(auto x, auto begin, auto end) noexcept -> decltype(begin)
+    mapping_to(auto interval) noexcept
+    {
+        const auto slope = interval.length();
+        const auto shift = interval.begin;
+        return [=](double x) { return shift + slope*x; };
+    }
+
+    [[nodiscard]] constexpr auto
+    map_to(double x, auto interval)
+        requires std::same_as<decltype(interval), Interval<typename decltype(interval)::value_type>>
+    {
+        return mapping_to(interval)(x);
+    }
+
+    [[nodiscard]] static constexpr auto
+    map_to(double x, auto begin, auto end) noexcept -> decltype(begin)
         requires std::same_as<decltype(begin), decltype(end)>
     {
-        return begin + (end - begin)*x;
+        return mapping_to(Interval{begin, end})(x);
     }
 };
 
 struct SymmetricUnitInterval
 {
+    static constexpr double begin = -1.0;
+    static constexpr double end = 1.0;
+
     [[nodiscard]] static constexpr auto
-    map_to(auto x, auto begin, auto end) noexcept -> decltype(begin)
+    mapping_to(auto interval) noexcept
+    {
+        const auto slope = 0.5*interval.length();
+        const auto shift = interval.midpoint;
+        return [=](double x) { return shift + slope*x; };
+    }
+
+    [[nodiscard]] constexpr auto
+    map_to(double x, auto interval)
+        requires std::same_as<decltype(interval), Interval<typename decltype(interval)::value_type>>
+    {
+        return mapping_to(interval)(x);
+    }
+
+    [[nodiscard]] static constexpr auto
+    map_to(double x, auto begin, auto end) noexcept -> decltype(begin)
         requires std::same_as<decltype(begin), decltype(end)>
     {
-        return (0.5*(end + begin)) + (0.5*(end - begin))*x;
+        return mapping_to(Interval{begin, end})(x);
     }
 };
 

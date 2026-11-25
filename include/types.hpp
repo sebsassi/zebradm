@@ -45,4 +45,6 @@ enum class RadonType: std::uint8_t { regular, transverse };
 
 using IsotropicZernikeTransformer = zest::zt::IsotropicZernikeTransformer<zest::zt::NormedGeo>;
 
+using ZernikeTransformer = zest::zt::ZernikeTransformer<zest::zt::NormedGeo>;
+
 } // namespace zdm
