@@ -72,26 +72,32 @@ isotropic_electron_gas_eels(
     QuantityOf<momentum> auto q, QuantityOf<energy> auto energy_loss) noexcept
 {
     assert(energy_loss >= 0);
+    if (q == 0) return 0.0;
+
     const quantity fermi_energy
         = (util::intpow<2>(1.0*reduced_plank_constant)/(2.0*electron_mass))
             *util::intpow<2>(fermi_momentum);
     const auto physics_prefactor
         = static_cast<double>((speed_of_light_in_vacuum*fermi_momentum/fermi_energy).in(zdm::one));
 
+    constexpr double geometric_prefactor = 1.0/(8.0*std::numbers::pi);
+    const double prefactor = geometric_prefactor*physics_prefactor;
+
     const auto q_norm = static_cast<double>((q/fermi_momentum).in(zdm::one));
     const auto e_norm = static_cast<double>((energy_loss/fermi_energy).in(zdm::one));
 
     const double inv_q_norm = 1.0/q_norm;
 
-    constexpr double geometric_prefactor = 1.0/(8.0*std::numbers::pi);
-    const double prefactor = geometric_prefactor*physics_prefactor;
+    const double mom_factor_minus = std::fabs(q_norm - e_norm*inv_q_norm);
+    const double mom_factor_plus = q_norm + e_norm*inv_q_norm;
 
-    if (1.0 < e_norm || e_norm < q_norm*(q_norm - 2.0) || q_norm*(q_norm + 2.0) < e_norm)
-        return 0.0;
-    else if (-q_norm*(q_norm - 2.0) < e_norm)
-        return prefactor*(1.0 - 0.25*(e_norm*inv_q_norm - q_norm))*util::intpow<3>(inv_q_norm);
-    else
-        return prefactor*e_norm*util::intpow<3>(inv_q_norm);
+    const double inv_q_norm_cb = util::intpow<3>(inv_q_norm);
+    const double region_factor = (mom_factor_plus < 2.0) ?
+            e_norm : 1.0 - 0.25*util::intpow<2>(mom_factor_minus);
+    const double cutoff = (mom_factor_minus < 2.0 && e_norm < 1.0) ?
+            1.0 : 0.0;
+
+    return (prefactor*inv_q_norm_cb)*region_factor*cutoff;
 }
 
 auto isotropic_electron_gas_eels_momentum_limits(
