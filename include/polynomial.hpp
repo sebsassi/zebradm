@@ -32,12 +32,50 @@ SOFTWARE.
 namespace zdm
 {
 
-template <typename S, typename T>
-concept subfield_of = requires (S x, T y)
+template <typename T>
+concept closed_ring = requires (T x)
 {
-    { x*y } -> std::same_as<T>;
-    { x + y } -> std::same_as<T>;
+    { x*x } -> std::same_as<T>;
+    { x + x } -> std::same_as<T>;
 };
+
+template <typename T>
+concept closed_field = requires (T x)
+{
+    { x*x } -> std::same_as<T>;
+    { x/x } -> std::same_as<T>;
+    { x + x } -> std::same_as<T>;
+    { x - x } -> std::same_as<T>;
+};
+
+template <typename S, typename T>
+concept subring_of = requires (S x, T y)
+{
+    T{x};
+    { x*y } -> std::same_as<T>;
+    { y*x } -> std::same_as<T>;
+    { x + y } -> std::same_as<T>;
+    { y + x } -> std::same_as<T>;
+};
+
+template <typename S, typename T>
+concept subfield_of = subring_of<S, T> && requires (S x, T y)
+{
+    { x/y } -> std::same_as<T>;
+    { y/x } -> std::same_as<T>;
+    { x - y } -> std::same_as<T>;
+    { y - x } -> std::same_as<T>;
+};
+
+template <typename S, typename T>
+concept common_ring_extension = requires (S x, T y)
+{
+    std::same_as<decltype(x*y), decltype(y*x)>;
+    std::same_as<decltype(x + y), decltype(y + x)>;
+};
+
+template <typename S, typename T>
+concept ring_compatible = subring_of<S, T> || subring_of<T, S>;
 
 namespace detail
 {
@@ -129,7 +167,7 @@ template <std::size_t N>
         return intpow<(N >> 1)>(x*x);
 }
 
-template <typename T, std::size_t order_param>
+template <closed_ring T, std::size_t order_param>
 struct Monomial
 {
     using value_type = T;
@@ -142,10 +180,20 @@ struct Monomial
     explicit constexpr Monomial(const value_type& coeff_): coeff(coeff_) {}
 
     [[nodiscard]] constexpr value_type
-    operator()(subfield_of<value_type> auto x) const noexcept
+    operator()(subring_of<value_type> auto x) const noexcept
     {
         if constexpr (order == 0)
             return coeff;
+        else
+            return coeff*intpow<order>(x);
+    }
+
+    [[nodiscard]] constexpr auto
+    operator()(auto x) const noexcept
+        requires subring_of<value_type, decltype(x)>
+    {
+        if constexpr (order == 0)
+            return decltype(x){coeff};
         else
             return coeff*intpow<order>(x);
     }
@@ -162,7 +210,7 @@ struct Monomial
     }
 };
 
-template <typename ValueType, std::size_t order_param>
+template <closed_ring ValueType, std::size_t order_param>
 struct Polynomial
 {
     using value_type = ValueType;
@@ -175,13 +223,17 @@ struct Polynomial
     explicit constexpr Polynomial(const std::array<value_type, order + 1>& coeffs_):
         coeffs(coeffs_) {}
 
+    explicit constexpr Polynomial(const std::span<value_type, order + 1>& coeffs_):
+        coeffs(std::ranges::to<std::array<value_type, order + 1>>(coeffs_)) {}
+
     constexpr Polynomial(std::convertible_to<value_type> auto... coeffs_):
         coeffs{value_type(coeffs_)...} {}
 
     [[nodiscard]] constexpr bool operator==(const Polynomial& other) const noexcept = default;
 
     [[nodiscard]] constexpr value_type
-    operator()(subfield_of<value_type> auto x) const noexcept
+    operator()(auto x) const noexcept
+        requires ring_compatible<value_type, decltype(x)>
     {
         return detail::estrin_eval<container_type, decltype(x), value_type>(coeffs, x);
     }

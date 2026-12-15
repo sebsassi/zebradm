@@ -165,7 +165,7 @@ template <Quantity T>
 inline constexpr T one<T> = mpu::one;
 
 template <typename T>
-    requires std::integral<T> || std::floating_point<T>
+    requires requires { T{1}; }
 inline constexpr T one<T> = T{1};
 
 } // namespace detail
@@ -176,9 +176,11 @@ inline constexpr T one<T> = T{1};
 template <int N>
 [[nodiscard]] constexpr auto
 intpow(auto x) noexcept
-    requires Quantity<decltype(x)>
-        || std::integral<decltype(x)>
-        || std::floating_point<decltype(x)>
+    requires Quantity<decltype(x)> ||
+        requires (decltype(x) y) {
+            T{1};
+            { y*y } -> std::same_as<decltype(x)>;
+        }
 {
     if constexpr (N < 0) return detail::one<decltype(x)>/intpow<-N>(x);
     else if constexpr (N == 0) return detail::one<decltype(x)>;

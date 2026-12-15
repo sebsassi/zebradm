@@ -21,17 +21,144 @@ SOFTWARE.
 */
 #pragma once
 
+#include <bit>
+
 #include <zest/sh_glq_transformer.hpp>
 
 #include "units.hpp"
 #include "utility.hpp"
 #include "vector.hpp"
+#include "polynomial.hpp"
 #include "types.hpp"
 #include "expansions.hpp"
 #include "legendre.hpp"
 
 namespace zdm
 {
+
+namespace detail
+{
+
+// Integer powers of two as floating point numbers
+//
+// This implementation has been designed to be fast, not robust. Arguments
+// below -1022 map to zero.
+double exp2(std::int16_t n)
+{
+    // Contains IEEE 754 bit manipulation
+    //
+    // If you struggle to understand this code, look up how IEEE 754 double
+    // precision floating point numbers are defined.
+
+    // Arguments < -1022 map to zero; not dealing with subnormal numbers here.
+    const auto exponent = std::uint64_t(std::max(n + 1023, 0));
+
+    return std::bit_cast<double>(std::uint64_t(exponent & 0b0000011111111111) << 52);
+}
+
+/**
+    @brief Generate binomial coefficients for odd `n` and `k`.
+
+    @tparam order Generate binomial coefficients up to `2*order + 1`
+
+    This function generates the binomial coefficients (2*l + 1, 2*m + 1) using
+    a fast recurrence relation based on Pascal's identity.
+*/
+template <std::size_t order>
+[[nodiscard]] constexpr auto
+odd_binomial_coefficients()
+{
+    auto res = std::array<double, (order + 1)*(order + 2)/2>{};
+    auto res_view = zest::TriangleSpan<double, zest::Indexing::zero_based>{res.data(), order + 1};
+    res_view[0, 0] = 1.0;
+    for (std::size_t l = 1; l <= order; ++l)
+    {
+        res_view[l, 0] = double(2*l + 1);
+
+        for (std::size_t m = 1; m < l; ++m)
+            res_view[l, m] = res_view[l - 1, m - 1] + 2.0*res_view[l - 1, l - m - 1] + res_view[l - 1, m];
+
+        res_view[l, l] = 1.0;
+    }
+    return res;
+}
+
+// Generate the polynomial coefficients for the low-momentum expansion of the
+// Lindhard function.
+template <std::size_t order>
+[[nodiscard]] consteval auto
+lindhard_series_coeffs()
+{
+    const auto binomial_coeffs = odd_binomial_coefficients<order>();
+    const auto powers_of_two = []<std::size_t... I>(std::index_sequence<I...>) {
+            return std::array<double, order + 1>{exp2(2*std::int16_t(I) + 4)...};
+        }(std::make_index_sequence<order + 1>{});
+    const auto denominators = []<std::size_t... I>(std::index_sequence<I...>) {
+            return std::array<double, order + 1>{(1.0/double(4*I*I - 1))...};
+        }(std::make_index_sequence<order + 1>{});
+
+    auto res = std::array<double, (order + 1)*(order + 2)/2>{};
+    const auto res_view = zest::TriangleSpan<double, zest::Indexing::zero_based>{res.data(), order + 1};
+    const auto binomial_view = zest::TriangleSpan<const double, zest::Indexing::zero_based>{binomial_coeffs.data(), order + 1};
+
+    for (std::size_t l = 0; l <= order; ++l)
+        for (std::size_t m = 0; m <= l; ++m)
+            res_view[l, m] = powers_of_two[l - m]*denominators[l - m]*binomial_view[l, m];
+
+    return res;
+}
+
+// Evaluate the inner momentum polynomials of the low-momentum Lindhard
+// expansion. This gives a set of polynomial coefficients for the powers of
+// inverse energy.
+template <std::size_t order>
+[[nodiscard]] constexpr auto
+evaluate_q_series(const std::array<double, (order + 1)*(order + 2)/2>& coeffs, double q_norm_sq)
+    requires (std::tuple_size_v<decltype(coeffs)> != 0)
+{
+    const auto coeffs_view = zest::TriangleSpan<const double, zest::Indexing::zero_based>{coeffs.data(), order + 1};
+    return [&]<std::size_t... I>(std::index_sequence<I...>) {
+        return Polynomial<double, order>{Polynomial<double, I>{coeffs_view[I].flatten()}(q_norm_sq)...};
+    }(std::make_index_sequence<order + 1>{});
+}
+
+// This is the dimensionless part of the Lindhard function. The high momenta
+// are dealt with using the standard logarithm expression. For low momenta,
+// where catastrophic cancellations may occur, this function uses a Taylor
+// polynomial approximation.
+[[nodiscard]] constexpr std::complex<double>
+lindhard_function(double q_norm, double e_norm, double width_norm)
+{
+
+    const auto e_damped = std::complex<double>{e_norm, width_norm};
+
+    // If `|q^2/e| < eps`, use Taylor series. 
+    constexpr double eps = 1.0e-12;
+    if (q_norm*q_norm > eps*std::norm(e_damped))
+    {
+        const std::complex u = e_damped/(2.0*q_norm);
+        const double z = 0.5*q_norm;
+        const std::complex z_minus = z - u;
+        const std::complex z_plus = z + u;
+
+        auto f = [](std::complex<double> z) {
+            return (1.0 - z*z)*std::log(z) + 2.0*z;
+        };
+        return ((f(z_minus) + f(z_plus))/(4.0*q_norm));
+    }
+    else
+    {
+        constexpr std::size_t order = 20;
+        static constexpr std::array coeffs = lindhard_series_coeffs<order>();
+        const Polynomial<double, order> energy_polynomial = evaluate_q_series<order>(coeffs, q_norm*q_norm);
+
+        const std::complex e_damped_inv_sq = util::intpow<2>(1.0/e_damped);
+        const std::complex prefactor = (-4.0*util::intpow<3>(q_norm))*e_damped_inv_sq;
+        return prefactor*energy_polynomial(e_damped_inv_sq);
+    }
+}
+
+} // namespace detail
 
 /**
     Electron energy loss spectrum for isotropic electron gas.
