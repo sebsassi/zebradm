@@ -384,9 +384,9 @@ linear_combination(std::span<T> a, T b, std::span<const T> c, T d, std::span<con
     }(a.data(), b, c.data(), d, e.data(), size);
 }
 
-template <basic_arithmetic T>
+template <basic_arithmetic T, std::size_t extent_a, std::size_t extent_b>
 [[nodiscard]] T
-inner_product(std::span<const T> a, std::span<const T> b) noexcept
+inner_product(std::span<const T, extent_a> a, std::span<const T, extent_b> b) noexcept
 {
     const std::size_t size = std::min(a.size(), b.size());
     if (size == 0) return T{};
@@ -447,9 +447,9 @@ inner_product(std::span<const T> a, std::span<const T> b) noexcept
         return partial_res[0] + partial_res[1];
 }
 
-template <basic_arithmetic T>
+template <basic_arithmetic T, std::size_t extent_a, std::size_t extent_b>
 [[nodiscard]] T
-inner_product(std::span<T> a, std::span<T> b) noexcept
+inner_product(std::span<T, extent_a> a, std::span<T, extent_b> b) noexcept
 {
     return inner_product(std::span<const T>(a), std::span<const T>(b));
 }
