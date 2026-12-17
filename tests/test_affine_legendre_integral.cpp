@@ -197,14 +197,14 @@ bool test_affine_legendre_integral_recursion_matches_numerical_integral_for_orde
 
     zest::DynamicMDArray<double, 2> legendre{last_extent, glq_weights.size()};
     if (scale > shift - 1.0)
-        zdm::zebra::legendre_recursion_vec(legendre, glq_nodes);
+        zdm::legendre::legendre_recursion_vec(legendre, glq_nodes);
 
     for (double & glq_node : glq_nodes)
         glq_node = shift + scale*glq_node;
 
     zest::DynamicMDArray<double, 2> affine_legendre{order, glq_weights.size()};
     if (scale > shift - 1.0)
-        zdm::zebra::legendre_recursion_vec(affine_legendre, glq_nodes);
+        zdm::legendre::legendre_recursion_vec(affine_legendre, glq_nodes);
 
     zdm::zebra::TrapezoidArray<double> reference_integrals{order, extra_extent};
     for (std::size_t n = 0; n < order; ++n)

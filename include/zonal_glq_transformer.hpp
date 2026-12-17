@@ -65,7 +65,7 @@ public:
         {
             const double z = m_glq_nodes[i];
             auto leg_i = leg[i];
-            legendre_recursion(std::span<double>(leg_i), z);
+            legendre::legendre_recursion(std::span<double>(leg_i), z);
             for (std::size_t l = 0; l < order; ++l)
             {
                 if constexpr (sh_norm_param == zest::st::SHNorm::unit)
@@ -93,7 +93,7 @@ public:
         {
             const double z = m_glq_nodes[i];
             auto leg_i = leg[i];
-            legendre_recursion(std::span<double>(leg_i), z);
+            legendre::legendre_recursion(std::span<double>(leg_i), z);
             for (std::size_t l = 0; l < order; ++l)
             {
                 if constexpr (sh_norm_param == zest::st::SHNorm::unit)

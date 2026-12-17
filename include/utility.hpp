@@ -24,8 +24,10 @@ SOFTWARE.
 #include <source_location>
 #include <span>
 #include <vector>
+#include <bit>
 
 #include <zest/md_array.hpp>
+#include <zest/triangle_spans.hpp>
 
 #include "concepts.hpp"
 #include "units.hpp"
@@ -38,6 +40,21 @@ SOFTWARE.
 
 namespace zdm::util
 {
+
+namespace detail
+{
+
+template <typename T>
+inline constexpr T one;
+
+template <Quantity T>
+inline constexpr T one<T> = mpu::one;
+
+template <typename T>
+    requires requires { T{1}; }
+inline constexpr T one<T> = T{1};
+
+} // namespace detail
 
 template <typename T>
 struct Interval
@@ -124,6 +141,115 @@ struct SymmetricUnitInterval
 };
 
 /**
+    @brief Integer powers of two as floating point numbers
+
+    @param n
+
+    This is a fast functin for evaluating powers of two \f$2^n\f$. It is based
+    on mapping the input exponent directly to the exponent of the IEEE 754
+    representation of the corresponding power of two. Arguments `n < -1022`
+    return zero, and arguments `n > 1023` return infinity.
+*/
+[[nodiscard]] constexpr double exp2(std::int16_t n) noexcept
+{
+    // Contains IEEE 754 bit manipulation
+    //
+    // If you struggle to understand this code, look up how IEEE 754 double
+    // precision floating point numbers are defined.
+
+    // Arguments < -1022 map to zero; not dealing with subnormal numbers here.
+    constexpr std::int16_t exponent_offset = 1023;
+    const auto exponent = std::uint16_t(std::max(n + exponent_offset, 0));
+
+    constexpr std::uint16_t mask_off_top_5_bits = 0b0000011111111111;
+    constexpr std::uint64_t mantissa_length = 52;
+    return std::bit_cast<double>(std::uint64_t(exponent & mask_off_top_5_bits) << mantissa_length);
+}
+
+/**
+    @brief Generate an array of powers of `x`.
+
+    @tparam N Size of array
+
+    @param x
+
+    This function generates an array of powers of the input from zero to `N`.
+*/
+template <std::size_t N>
+[[nodiscard]] constexpr auto powers_of(auto x) noexcept
+{
+    // The naive way of just multiplying the previous value by `x` to get the
+    // next value leads to every value depending on the previous value, which
+    // doesn't allow for any instruction level parallelism. We implement a
+    // more sophisticated algorithm as follows:
+    //     1. Assuming we have `x^(2^n)`, compute `x^(2^(n + 1))` by squaring
+    //        it.
+    //     2. Multiply previously computed values of `x^k` for `k < 2^n` by
+    //        `x^(2^n)` to get `x^k` for `k < 2^(n + 1)`.
+    // The inner loop in step 2 is fully parallelizable.
+
+    auto res = std::array<decltype(x), N + 1>{};
+    res[0] = util::detail::one<decltype(x)>;
+
+    if constexpr (N > 0)
+        res[1] = x;
+
+    // Smallest `K` such that `2^K > N`.
+    if constexpr (N > 1)
+    {
+        constexpr auto highest_bit = std::size_t(8*sizeof(std::size_t) - std::countl_zero(N));
+
+        // Compute powers of `x` up to, but not including the highest power of two
+        // smaller than `N`.
+        for (std::size_t i = 1; i < highest_bit - 1; ++i)
+        {
+            const std::size_t power_of_two = 1 << i;
+            const std::size_t prev_power_of_two = power_of_two >> 1;
+            res[power_of_two] = res[prev_power_of_two]*res[prev_power_of_two];
+            for (std::size_t j = 1; j < power_of_two; ++j)
+                res[power_of_two | j] = res[power_of_two]*res[j];
+        }
+
+        // Compute powers of `x` from the highest power of two smaller than `N` up
+        // to `N`.
+        constexpr std::size_t power_of_two = 1UL << (highest_bit - 1);
+        constexpr std::size_t prev_power_of_two = power_of_two >> 1;
+        res[power_of_two] = res[prev_power_of_two]*res[prev_power_of_two];
+        for (std::size_t j = 1; j < N + 1 - power_of_two; ++j)
+            res[power_of_two | j] = res[power_of_two]*res[j];
+    }
+
+    return res;
+}
+
+/**
+    @brief Generate binomial coefficients for odd `n` and `k`.
+
+    @tparam order Generate binomial coefficients up to `2*order + 1`
+
+    This function generates the binomial coefficients (2*l + 1, 2*m + 1) using
+    a fast recurrence relation based on Pascal's identity.
+*/
+template <zest::arithmetic T, std::size_t order>
+[[nodiscard]] constexpr auto
+odd_binomial_coefficients() noexcept
+{
+    auto res = std::array<T, (order + 1)*(order + 2)/2>{};
+    auto res_view = zest::TriangleSpan<T, zest::Indexing::zero_based>{res.data(), order + 1};
+    res_view[0, 0] = T{1};
+    for (std::size_t l = 1; l <= order; ++l)
+    {
+        res_view[l, 0] = T(2*l + 1);
+
+        for (std::size_t m = 1; m < l; ++m)
+            res_view[l, m] = res_view[l - 1, m - 1] + T{2}*res_view[l - 1, l - m - 1] + res_view[l - 1, m];
+
+        res_view[l, l] = T{1};
+    }
+    return res;
+}
+
+/**
     @brief Largest even number less than or equal to the input.
 
     Given a nonnegative integer \f$n \in \mathbb{N}\f$, this function returns
@@ -155,21 +281,6 @@ replace_element(const std::array<T, N>& arr, T replacement)
     return res;
 }
 
-namespace detail
-{
-
-template <typename T>
-inline constexpr T one;
-
-template <Quantity T>
-inline constexpr T one<T> = mpu::one;
-
-template <typename T>
-    requires requires { T{1}; }
-inline constexpr T one<T> = T{1};
-
-} // namespace detail
-
 /**
     @brief Compute an integer power of the argument.
 */
@@ -178,7 +289,7 @@ template <int N>
 intpow(auto x) noexcept
     requires Quantity<decltype(x)> ||
         requires (decltype(x) y) {
-            T{1};
+            decltype(x){1};
             { y*y } -> std::same_as<decltype(x)>;
         }
 {

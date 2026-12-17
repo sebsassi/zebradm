@@ -70,8 +70,8 @@ concept subfield_of = subring_of<S, T> && requires (S x, T y)
 template <typename S, typename T>
 concept common_ring_extension = requires (S x, T y)
 {
-    std::same_as<decltype(x*y), decltype(y*x)>;
-    std::same_as<decltype(x + y), decltype(y + x)>;
+    requires std::same_as<decltype(x*y), decltype(y*x)>;
+    requires std::same_as<decltype(x + y), decltype(y + x)>;
 };
 
 template <typename S, typename T>
@@ -235,7 +235,7 @@ struct Polynomial
     operator()(auto x) const noexcept
         requires ring_compatible<value_type, decltype(x)>
     {
-        return detail::estrin_eval<container_type, decltype(x), value_type>(coeffs, x);
+        return detail::estrin_eval(coeffs, x);
     }
 
     [[nodiscard]] constexpr auto

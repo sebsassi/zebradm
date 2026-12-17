@@ -21,6 +21,12 @@ SOFTWARE.
 */
 #pragma once
 
+#include <cstdint>
+#include <string_view>
+#include <cctype>
+#include <utility>
+#include <expected>
+
 namespace zdm::detail
 {
 

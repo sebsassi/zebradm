@@ -33,21 +33,21 @@ bool test_horner_eval_evaluates_coeffs_order_0(
     const std::array<std::int64_t, 1>& coeffs, std::int64_t x)
 {
     const std::int64_t expected_result = coeffs[0];
-    return zdm::detail::horner_eval<std::array<std::int64_t, 1>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_1(
     const std::array<std::int64_t, 2>& coeffs, std::int64_t x)
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 2>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_2(
     const std::array<std::int64_t, 3>& coeffs, std::int64_t x)
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 3>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_3(
@@ -55,7 +55,7 @@ bool test_horner_eval_evaluates_coeffs_order_3(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 4>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_4(
@@ -63,7 +63,7 @@ bool test_horner_eval_evaluates_coeffs_order_4(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 5>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_5(
@@ -71,7 +71,7 @@ bool test_horner_eval_evaluates_coeffs_order_5(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 6>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_6(
@@ -79,7 +79,7 @@ bool test_horner_eval_evaluates_coeffs_order_6(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x + coeffs[6]*x*x*x*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 7>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_7(
@@ -88,7 +88,7 @@ bool test_horner_eval_evaluates_coeffs_order_7(
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x + coeffs[7]*x*x*x*x*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 8>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_8(
@@ -97,7 +97,7 @@ bool test_horner_eval_evaluates_coeffs_order_8(
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x + coeffs[7]*x*x*x*x*x*x*x + coeffs[8]*x*x*x*x*x*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 9>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_horner_eval_evaluates_coeffs_order_9(
@@ -107,28 +107,28 @@ bool test_horner_eval_evaluates_coeffs_order_9(
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x + coeffs[7]*x*x*x*x*x*x*x + coeffs[8]*x*x*x*x*x*x*x*x
             + coeffs[9]*x*x*x*x*x*x*x*x*x;
-    return zdm::detail::horner_eval<std::array<std::int64_t, 10>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::horner_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_0(
     const std::array<std::int64_t, 1>& coeffs, std::int64_t x)
 {
     const std::int64_t expected_result = coeffs[0];
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 1>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_1(
     const std::array<std::int64_t, 2>& coeffs, std::int64_t x)
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 2>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_2(
     const std::array<std::int64_t, 3>& coeffs, std::int64_t x)
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 3>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_3(
@@ -136,7 +136,7 @@ bool test_estrin_eval_evaluates_coeffs_order_3(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 4>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_4(
@@ -144,7 +144,7 @@ bool test_estrin_eval_evaluates_coeffs_order_4(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 5>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_5(
@@ -152,7 +152,7 @@ bool test_estrin_eval_evaluates_coeffs_order_5(
 {
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 6>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_6(
@@ -161,7 +161,7 @@ bool test_estrin_eval_evaluates_coeffs_order_6(
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 7>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_7(
@@ -170,7 +170,7 @@ bool test_estrin_eval_evaluates_coeffs_order_7(
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x + coeffs[7]*x*x*x*x*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 8>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_8(
@@ -179,7 +179,7 @@ bool test_estrin_eval_evaluates_coeffs_order_8(
     const std::int64_t expected_result = coeffs[0] + coeffs[1]*x + coeffs[2]*x*x
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x + coeffs[7]*x*x*x*x*x*x*x + coeffs[8]*x*x*x*x*x*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 9>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 bool test_estrin_eval_evaluates_coeffs_order_9
@@ -189,7 +189,7 @@ bool test_estrin_eval_evaluates_coeffs_order_9
             + coeffs[3]*x*x*x + coeffs[4]*x*x*x*x + coeffs[5]*x*x*x*x*x
             + coeffs[6]*x*x*x*x*x*x + coeffs[7]*x*x*x*x*x*x*x + coeffs[8]*x*x*x*x*x*x*x*x
             + coeffs[9]*x*x*x*x*x*x*x*x*x;
-    return zdm::detail::estrin_eval<std::array<std::int64_t, 10>, std::int64_t, std::int64_t>(coeffs, x) == expected_result;
+    return zdm::detail::estrin_eval(coeffs, x) == expected_result;
 }
 
 template <std::size_t N>

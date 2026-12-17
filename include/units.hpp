@@ -143,7 +143,7 @@ template <std::size_t... Inds>
     quantity.
 */
 [[nodiscard]] constexpr Quantity auto
-dot(const static_vector_like auto& q1, const static_vector_like auto& q2) noexcept
+dot(const static_vector_representable auto& q1, const static_vector_representable auto& q2) noexcept
     requires (Quantity<std::remove_cvref_t<decltype(q1)>> || Quantity<std::remove_cvref_t<decltype(q2)>>)
 {
     using Q1 = std::remove_cvref_t<decltype(q1)>;
@@ -166,7 +166,7 @@ dot(const static_vector_like auto& q1, const static_vector_like auto& q2) noexce
 */
 [[nodiscard]] constexpr Quantity auto
 normalize(const Quantity auto& q) noexcept
-    requires static_vector_like<remove_unit<decltype(q)>>
+    requires static_vector_representable<std::remove_cvref_t<decltype(q)>>
 {
     using rep = std::remove_cvref_t<decltype(q)>::rep;
     if constexpr (requires (rep v) { v.swizzle(); })
@@ -193,7 +193,7 @@ norm(const Quantity auto& q) noexcept
     be a quantity.
 */
 [[nodiscard]] constexpr Quantity auto
-scale_by(const Quantity auto& q, const static_vector_like auto& s) noexcept
+scale_by(const Quantity auto& q, const static_vector_representable auto& s) noexcept
 {
     using V = std::remove_cvref_t<decltype(s)>;
     if constexpr (Quantity<V>)
@@ -207,7 +207,7 @@ scale_by(const Quantity auto& q, const static_vector_like auto& s) noexcept
 */
 [[nodiscard]] constexpr Quantity auto
 matmul(const static_matrix_like auto& matrix, const Quantity auto& q) noexcept
-    requires static_vector_like<remove_unit<decltype(q)>>
+    requires static_vector_representable<std::remove_cvref_t<decltype(q)>>
 {
     return matrix*q;
 }
@@ -229,7 +229,7 @@ matmul(const static_matrix_like auto& matrix, const Quantity auto& q) noexcept
 */
 [[nodiscard]] constexpr Quantity auto
 quadratic_form(const static_matrix_like auto& matrix, const Quantity auto& q)
-    requires static_vector_like<remove_unit<decltype(q)>>
+    requires static_vector_representable<std::remove_cvref_t<decltype(q)>>
 {
     return dot(q, matmul(matrix, q));
 }

@@ -21,8 +21,6 @@ SOFTWARE.
 */
 #pragma once
 
-#include <bit>
-
 #include <zest/sh_glq_transformer.hpp>
 
 #include "units.hpp"
@@ -39,99 +37,6 @@ namespace zdm
 namespace detail
 {
 
-// Integer powers of two as floating point numbers
-//
-// This implementation has been designed to be fast, not robust. Arguments
-// below -1022 map to zero.
-[[nodiscard]] constexpr double exp2(std::int16_t n) noexcept
-{
-    // Contains IEEE 754 bit manipulation
-    //
-    // If you struggle to understand this code, look up how IEEE 754 double
-    // precision floating point numbers are defined.
-
-    // Arguments < -1022 map to zero; not dealing with subnormal numbers here.
-    constexpr std::int16_t exponent_offset = 1023;
-    const auto exponent = std::uint16_t(std::max(n + exponent_offset, 0));
-
-    constexpr std::uint16_t mask_off_top_5_bits = 0b0000011111111111;
-    constexpr std::uint64_t mantissa_length = 52;
-    return std::bit_cast<double>(std::uint64_t(exponent & mask_off_top_5_bits) << mantissa_length);
-}
-
-// Generate an array of powers of `x`
-template <std::size_t N>
-[[nodiscard]] constexpr auto powers_of(auto x) noexcept
-{
-    // The naive way of just multiplying the previous value by `x` to get the
-    // next value leads to every value depending on the previous value, which
-    // doesn't allow for any instruction level parallelism. We implement a
-    // more sophisticated algorithm as follows:
-    //     1. Assuming we have `x^(2^n)`, compute `x^(2^(n + 1))` by squaring
-    //        it.
-    //     2. Multiply previously computed values of `x^k` for `k < 2^n` by
-    //        `x^(2^n)` to get `x^k` for `k < 2^(n + 1)`.
-    // The inner loop in step 2 is fully parallelizable.
-
-    auto res = std::array<decltype(x), N + 1>{};
-    res[0] = util::detail::one<decltype(x)>;
-    if constexpr (N == 0) return res;
-
-    res[1] = x;
-    if constexpr (N == 1) return res;
-
-    // Smallest `K` such that `2^K > N`.
-    constexpr auto highest_bit = std::size_t(8*sizeof(std::size_t) - std::countl_zero(N));
-
-    // Compute powers of `x` up to, but not including the highest power of two
-    // smaller than `N`.
-    for (std::size_t i = 1; i < highest_bit - 1; ++i)
-    {
-        const std::size_t power_of_two = 1 << i;
-        const std::size_t prev_power_of_two = power_of_two >> 1;
-        res[power_of_two] = res[prev_power_of_two]*res[prev_power_of_two];
-        for (std::size_t j = 1; j < power_of_two; ++j)
-            res[power_of_two | j] = res[power_of_two]*res[j];
-    }
-
-    // Compute powers of `x` from the highest power of two smaller than `N` up
-    // to `N`.
-    constexpr std::size_t power_of_two = 1 << (highest_bit - 1);
-    constexpr std::size_t prev_power_of_two = power_of_two >> 1;
-    res[power_of_two] = res[prev_power_of_two]*res[prev_power_of_two];
-    for (std::size_t j = 1; j < N + 1 - power_of_two; ++j)
-        res[power_of_two | j] = res[power_of_two]*res[j];
-
-    return res;
-}
-
-/**
-    @brief Generate binomial coefficients for odd `n` and `k`.
-
-    @tparam order Generate binomial coefficients up to `2*order + 1`
-
-    This function generates the binomial coefficients (2*l + 1, 2*m + 1) using
-    a fast recurrence relation based on Pascal's identity.
-*/
-template <std::size_t order>
-[[nodiscard]] constexpr auto
-odd_binomial_coefficients() noexcept
-{
-    auto res = std::array<double, (order + 1)*(order + 2)/2>{};
-    auto res_view = zest::TriangleSpan<double, zest::Indexing::zero_based>{res.data(), order + 1};
-    res_view[0, 0] = 1.0;
-    for (std::size_t l = 1; l <= order; ++l)
-    {
-        res_view[l, 0] = double(2*l + 1);
-
-        for (std::size_t m = 1; m < l; ++m)
-            res_view[l, m] = res_view[l - 1, m - 1] + 2.0*res_view[l - 1, l - m - 1] + res_view[l - 1, m];
-
-        res_view[l, l] = 1.0;
-    }
-    return res;
-}
-
 // Generate the polynomial coefficients for the low-momentum expansion of the
 // Lindhard function.
 //
@@ -141,12 +46,12 @@ template <std::size_t order>
 [[nodiscard]] consteval auto
 lindhard_series_coeffs() noexcept
 {
-    const auto binomial_coeffs = odd_binomial_coefficients<order>();
+    const auto binomial_coeffs = zdm::util::odd_binomial_coefficients<double, order>();
     const auto powers_of_two = []<std::size_t... I>(std::index_sequence<I...>) {
-            return std::array<double, order + 1>{exp2(2*std::int16_t(I) + 2)...};
+            return std::array<double, order + 2>{zdm::util::exp2(2*std::int16_t(I) + 2)...};
         }(std::make_index_sequence<order + 1>{});
     const auto denominators = []<std::size_t... I>(std::index_sequence<I...>) {
-            return std::array<double, order + 1>{(1.0/double(4*I*I - 1))...};
+            return std::array<double, order + 2>{(1.0/double(4*I*I - 1))...};
         }(std::make_index_sequence<order + 1>{});
 
     auto res = std::array<double, (order + 1)*(order + 2)/2>{};
@@ -168,11 +73,11 @@ template <std::size_t order>
 evaluate_q_series(
     const std::array<double, (order + 1)*(order + 2)/2>& coeffs, double q_norm_sq) noexcept
 {
-    const std::array<double, order + 1> qpow = powers_of<order>(q_norm_sq);
+    const std::array<double, order + 1> qpow = zdm::util::powers_of<order>(q_norm_sq);
     const auto coeffs_view = zest::TriangleSpan<const double, zest::Indexing::zero_based>{coeffs.data(), order + 1};
     return [&]<std::size_t... I>(std::index_sequence<I...>) {
         return Polynomial<double, order>{
-            util::inner_product(coeffs_view[I].flatten(), std::span<const double, I + 1>{qpow.begin() + I, I + 1})...
+            zdm::util::inner_product(coeffs_view[I].flatten(), std::span<const double, I + 1>{qpow.begin() + I, I + 1})...
         };
     }(std::make_index_sequence<order + 1>{});
 }
@@ -209,8 +114,8 @@ lindhard_function(double q_norm, double e_norm, double width_norm) noexcept
         static constexpr std::array coeffs = lindhard_series_coeffs<order>();
         const Polynomial<double, order> energy_polynomial = evaluate_q_series<order>(coeffs, q_norm*q_norm);
 
-        const std::complex e_damped_inv_sq = util::intpow<2>(1.0/e_damped);
-        const std::complex prefactor = (-util::intpow<2>(q_norm))*e_damped_inv_sq;
+        const std::complex e_damped_inv_sq = zdm::util::intpow<2>(1.0/e_damped);
+        const std::complex prefactor = (-zdm::util::intpow<2>(q_norm))*e_damped_inv_sq;
         return prefactor*energy_polynomial(e_damped_inv_sq);
     }
 }

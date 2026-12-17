@@ -25,6 +25,21 @@ SOFTWARE.
 namespace
 {
 
+bool odd_binomial_coefficients_are_correct_up_to_7()
+{
+    const std::array<std::size_t, 10> binomial_coeffs = zdm::util::odd_binomial_coefficients<std::size_t, 3>();
+    return binomial_coeffs[0] == 1
+        && binomial_coeffs[1] == 3
+        && binomial_coeffs[2] == 1
+        && binomial_coeffs[3] == 5
+        && binomial_coeffs[4] == 10
+        && binomial_coeffs[5] == 1
+        && binomial_coeffs[6] == 7
+        && binomial_coeffs[7] == 35
+        && binomial_coeffs[8] == 21
+        && binomial_coeffs[9] == 1;
+}
+
 bool empty_spans_have_no_overlap()
 {
     return !zdm::util::have_overlap(std::span<int>{}, std::span<int>{});
@@ -180,6 +195,21 @@ int main()
     assert(zdm::util::even_floor(17U) == 16);
     assert(zdm::util::even_floor(23748U) == 23748);
     assert(zdm::util::even_floor(23749U) == 23748);
+
+    assert(zdm::util::exp2(-1023) == 0.0);
+    assert(zdm::util::exp2(-1) == 1.0/2.0);
+    assert(zdm::util::exp2(0) == 1);
+    assert(zdm::util::exp2(2) == 4);
+    assert(zdm::util::exp2(51) == double(std::int64_t(1) << 50));
+    assert(zdm::util::exp2(1024) == std::numeric_limits<double>::infinity());
+
+    assert(zdm::util::powers_of<0>(2) == std::array<int, 1>{1});
+    assert(zdm::util::powers_of<1>(2) == std::array<int, 2>{1, 2});
+    assert(zdm::util::powers_of<2>(2) == std::array<int, 3>{1, 2, 4});
+    assert(zdm::util::powers_of<6>(2) == std::array<int, 7>{1, 2, 4, 8, 16, 32, 64});
+    assert(zdm::util::powers_of<14>(2) == std::array<int, 15>{1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 16384});
+
+    assert(odd_binomial_coefficients_are_correct_up_to_7());
 
     assert(empty_spans_have_no_overlap());
     assert(nonempty_span_overlaps_with_itself());

@@ -407,8 +407,8 @@ seconds_since_start_of_year_in_time_zone(
 enum class Epoch: std::uint8_t
 {
     calendar,   /// Zero point of a calendar.
-    j2000,      /// J2000 epoch: January 1st, 2000, 12:00:00.000.
-    unix,       /// UNIX epoch: January 1st, 1970, 00:00:00.000.
+    J2000,      /// J2000 epoch: January 1st, 2000, 12:00:00.000.
+    UNIX,       /// UNIX epoch: January 1st, 1970, 00:00:00.000.
 };
 
 /**
@@ -760,7 +760,7 @@ parse_date_time_impl(std::string_view input, std::string_view format) noexcept
                 if (parse_state.flags & std::uint32_t(DateParseStatusFlag::has_month_of_year))
                     return std::unexpected(DateParseStatus::duplicate_format_specifiers);
 
-                const auto results = zdm::detail::parse_month_name(input);
+                const auto results = parse_month_name(input);
                 if (!results.has_value())
                     return std::unexpected(results.error());
 

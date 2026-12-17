@@ -181,7 +181,7 @@ void AffineLegendreIntegrals::integrals_full_dual_interval(
         = integrals.order() + integrals.shape().extra_extent();
     zest::DynamicMDSpan<double, 2> legendre(
             m_legendre.data(), last_extent, m_glq_weights.size());
-    legendre_recursion_vec(legendre, m_nodes);
+    legendre::legendre_recursion_vec(legendre, m_nodes);
 
     for (std::size_t k = 2; k < integrals.shape().extra_extent() + 1; ++k)
     {
@@ -271,7 +271,7 @@ void AffineLegendreIntegrals::integrals_partial_interval(
         = integrals.order() + integrals.shape().extra_extent();
     zest::DynamicMDSpan<double, 2> weighted_legendre(
             m_legendre.data(), last_extent, m_glq_weights.size());
-    legendre_recursion_vec(weighted_legendre, m_nodes);
+    legendre::legendre_recursion_vec(weighted_legendre, m_nodes);
     for (std::size_t l = 0; l < weighted_legendre.extents()[0]; ++l)
     {
         auto legendre_l = weighted_legendre[l];
