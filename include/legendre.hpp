@@ -222,6 +222,66 @@ public:
         }
     }
 
+    template <std::size_t axis>
+    void forward_transform(
+        const zest::contiguous_tensor_buffer auto& values,
+        zest::contiguous_tensor_buffer auto&& expansion
+    )
+        requires (zest::shape_rank<decltype(values)> == zest::shape_rank<decltype(expansion)>)
+            && (axis < zest::shape_rank<decltype(values)>)
+    {
+        constexpr std::size_t rank = zest::shape_rank<decltype(values)>;
+
+        assert(
+            zdm::util::remove_element<axis>(values.extents())
+            == zdm::util::remove_element<axis>(expansion.extents()));
+
+        if constexpr (rank > 3 || (rank == 3 and axis != 1))
+        {
+            zest::DynamicMDSpan flattened_expansion = flatten_around<axis>(expansion);
+            zest::DynamicMDSpan flattened_values = flatten_around<axis>(values);
+            forward_transform(flattened_values, flattened_expansion);
+        }
+        else if constexpr (rank == 3)
+        {
+            static_assert(axis == 1);
+            for (std::size_t i = 0; i < values.extent(0); ++i)
+                forward_transform(values[i], expansion[i]);
+        }
+        else if constexpr (rank == 2)
+        {
+            if constexpr (axis == 0)
+            {
+                resize(2*values.extent(0));
+                m_recursion.init(m_glq_nodes);
+                for (std::size_t n = 0; n < m_order; ++n)
+                {
+                    const auto legendre = m_recursion.current();
+                    auto expansion_n = expansion[n];
+                    for (std::size_t i = 0; i < m_glq_nodes.size(); ++i)
+                    {
+                        auto values_i = values[i];
+                        const double weighted_legendre_i = m_glq_weights[i]*legendre[i];
+                        for (std::size_t j = 0; j < values.extent(1); ++j)
+                            expansion_n[j] += weighted_legendre_i*values_i[j];
+                    }
+
+                    m_recursion.iterate();
+                }
+            }
+            else
+            {
+                for (std::size_t i = 0; i < values.extent(0); ++i)
+                    forward_transform(values[i].flatten(), expansion[i].flatten());
+            }
+        }
+        else if constexpr (rank == 1)
+            forward_transform(values.flatten(), expansion.flatten());
+        else
+            return;
+
+    }
+
     [[nodiscard]] std::vector<double> forward_transform(std::span<const double> values)
     {
         std::vector<double> expansion(2*values.size());
@@ -229,14 +289,16 @@ public:
         return expansion;
     }
 
-    template <std::size_t axis, std::size_t rank>
-    [[nodiscard]] zest::DynamicMDArray<double, rank>
-    forward_transform(zest::DynamicMDArray<const double, rank> values)
+    template <std::size_t axis>
+    [[nodiscard]] auto
+    forward_transform(const zest::contiguous_tensor_buffer auto& values)
+        -> zest::DynamicMDArray<double, zest::shape_rank<decltype(values)>>
+        requires (axis < zest::shape_rank<decltype(values)>)
     {
-        zest::DynamicMDArray<double, rank>
+        zest::DynamicMDArray<double, zest::shape_rank<decltype(values)>>
         expansion{replace_element(values.extents(), 2*values.extent(axis))};
 
-        forward_transform(values, expansion);
+        forward_transform(values, std::forward<decltype(expansion)>(expansion));
         return expansion;
     }
 
@@ -254,12 +316,16 @@ public:
         }
     }
 
-    template <std::size_t axis, std::size_t rank>
-        requires (axis < rank)
+    template <std::size_t axis>
     void backward_transform(
-        zest::DynamicMDSpan<const double, rank> expansion,
-        zest::DynamicMDSpan<double, rank> values)
+        const zest::contiguous_tensor_buffer auto& expansion,
+        zest::contiguous_tensor_buffer auto&& values
+    )
+        requires (zest::shape_rank<decltype(values)> == zest::shape_rank<decltype(expansion)>)
+            && (axis < zest::shape_rank<decltype(values)>)
     {
+        constexpr std::size_t rank = zest::shape_rank<decltype(values)>;
+
         assert(
             zdm::util::remove_element<axis>(values.extents())
             == zdm::util::remove_element<axis>(expansion.extents()));
@@ -289,8 +355,9 @@ public:
                     for (std::size_t i = 0; i < m_glq_nodes.size(); ++i)
                     {
                         auto values_i = values[i];
+                        const double legendre_i = legendre[i];
                         for (std::size_t j = 0; j < values.extent(1); ++j)
-                            values_i[j] += expansion_n[j]*legendre[j];
+                            values_i[j] += legendre_i*expansion_n[j];
                     }
 
                     m_recursion.iterate();
@@ -315,11 +382,13 @@ public:
         return values;
     }
 
-    template <std::size_t axis, std::size_t rank>
-    [[nodiscard]] zest::DynamicMDArray<double, rank>
-    backward_transform(zest::DynamicMDSpan<double, rank>& expansion)
+    template <std::size_t axis>
+    [[nodiscard]] auto
+    backward_transform(zest::contiguous_tensor_buffer auto& expansion)
+        -> zest::DynamicMDArray<double, zest::shape_rank<decltype(expansion)>>
+        requires (axis < zest::shape_rank<decltype(expansion)>)
     {
-        zest::DynamicMDArray<double, rank>
+        zest::DynamicMDArray<double, zest::shape_rank<decltype(expansion)>>
         values{replace_element(expansion.extents(), expansion.extent(axis)/2)};
 
         backward_transform(expansion, values);

@@ -387,7 +387,7 @@ public:
             = m_sh_vector.view_as(zest::DynamicTensorShape<2>{nodes.size(), m_sh_vector[0].size()});
         auto flattened_expansion
             = expansion.view_as(zest::DynamicTensorShape<2>{legendre_order, m_sh_vector[0].size()});
-        m_legendre_transformer.forward_transform(flattened_sh, flattened_expansion);
+        m_legendre_transformer.forward_transform<0>(flattened_sh, flattened_expansion);
     };
 
     [[nodiscard]] LegendreShellExpansion<double> forward_transform(

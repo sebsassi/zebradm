@@ -20,6 +20,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+#include <print>
+
 #include "electron_structure.hpp"
 
 namespace
@@ -42,7 +44,7 @@ bool test_lindhard_function_is_correct()
 {
     static constexpr const std::array<double, 4> widths = {0.01, 0.1, 0.5, 1.0};
     static constexpr const std::array<double, 3> e_norms = {0.01, 0.2, 1.0};
-    static constexpr const std::array<double, 3> q_norms = {1.0e-5, 0.01, 0.1, 1.0};
+    static constexpr const std::array<double, 4> q_norms = {1.0e-5, 0.01, 0.1, 1.0};
 
     // Reference values computed at 100-digit precision.
     static constexpr std::array<std::complex<double>, widths.size()*e_norms.size()*q_norms.size()> reference = {
@@ -116,9 +118,9 @@ bool test_lindhard_function_is_correct()
     for (std::size_t i = 0; i < widths.size(); ++i)
         for (std::size_t j = 0; j < e_norms.size(); ++j)
             for (std::size_t k = 0; k < q_norms.size(); ++k)
-                values[i, j, k] = zdm::detail::lindhard_function(q_norms[k], e_norms[j], widths[i]);
+                values_view[i, j, k] = zdm::detail::lindhard_function(q_norms[k], e_norms[j], widths[i]);
 
-    zest::MDSpan<std::complex<double>, widths.size(), e_norms.size(), q_norms.size()> reference_view{reference.data()};
+    zest::MDSpan<const std::complex<double>, widths.size(), e_norms.size(), q_norms.size()> reference_view{reference.data()};
 
     constexpr double tol = 1.0e-14;
     bool success = true;
@@ -132,10 +134,19 @@ bool test_lindhard_function_is_correct()
         for (std::size_t i = 0; i < widths.size(); ++i)
             for (std::size_t j = 0; j < e_norms.size(); ++j)
                 for (std::size_t k = 0; k < q_norms.size(); ++k)
-                    std::println("{}, {}, {}: {} {}", i, j, k, values_view[i, j, j], reference_view[i, j, k]);
+                    std::println(
+                        "{}, {}, {}: {:.16e}{:+.16e}i, {:.16e}{:+.16e}i",
+                        i, j, k,
+                        values_view[i, j, k].real(), values_view[i, j, k].imag(),
+                        reference_view[i, j, k].real(), reference_view[i, j, k].imag());
     }
 
     return success;
 }
 
+} // namespace
+
+int main()
+{
+    assert(test_lindhard_function_is_correct());
 }

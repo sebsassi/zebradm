@@ -231,7 +231,7 @@ struct Polynomial
 
     [[nodiscard]] constexpr bool operator==(const Polynomial& other) const noexcept = default;
 
-    [[nodiscard]] constexpr value_type
+    [[nodiscard]] constexpr auto
     operator()(auto x) const noexcept
         requires ring_compatible<value_type, decltype(x)>
     {
