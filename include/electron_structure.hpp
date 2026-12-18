@@ -365,7 +365,6 @@ public:
         assert(energy_loss >= 0);
         assert(qmax > qmin);
         const std::size_t legendre_order = expansion.extents().first[0];
-        const std::size_t sh_order = expansion.extents().second.first;
         m_legendre_transformer.resize(legendre_order);
         std::span nodes = m_legendre_transformer.nodes();
         for (std::size_t i = 0; i < nodes.size(); ++i)

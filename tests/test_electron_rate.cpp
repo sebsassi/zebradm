@@ -31,6 +31,18 @@ SOFTWARE.
 
 namespace
 {
+bool is_close(double a, double b, double tol)
+{
+    const double abs_diff = std::fabs(a - b);
+    const double abs_a = std::fabs(a);
+    const double abs_b = std::fabs(b);
+    if (abs_a == 0.0 && abs_b == 0.0)
+        return true;
+    else if (abs_a == 0.0 || abs_b == 0.0)
+        return std::max(abs_a, abs_b) < tol;
+    else
+        return abs_diff/std::min(abs_a, abs_b) < tol;
+}
 
 using namespace zdm::unit_symbols;
 
@@ -58,10 +70,10 @@ auto constant_dist_constant_resp_energy_differential_rate(
     const double q_bot_min_norm = std::min(static_cast<double>((q_bot_min/q_max).in(zdm::one)), 1.0);
     const double q_bot_max_norm = std::min(static_cast<double>((q_bot_max/q_max).in(zdm::one)), 1.0);
 
-    const double e_norm = static_cast<double>((energy/(q_max*max_dm_speed)).in(zdm::one));
-    const double m_norm = static_cast<double>((dm_mass*max_dm_speed/q_max).in(zdm::one));
+    const auto e_norm = static_cast<double>((energy/(q_max*max_dm_speed)).in(zdm::one));
+    const auto m_norm = static_cast<double>((dm_mass*max_dm_speed/q_max).in(zdm::one));
 
-    const double vlab_norm = static_cast<double>((lab_speed/max_dm_speed).in(zdm::one));
+    const auto vlab_norm = static_cast<double>((lab_speed/max_dm_speed).in(zdm::one));
 
     std::pair antiderivatives = {
         [&](double q_norm)
@@ -179,11 +191,23 @@ bool iso_iso_energy_differential_rate_is_correct_for_const_dist()
             lab_velocities,
             energies,
             out);
+
+    const auto reference_raw_view = reference.represent_as<double>();
+    const auto out_raw_view = out.represent_as<double>();
+
+    constexpr double tol = 1.0e-13;
+
+    bool success = true;
+    for (std::size_t i = 0; i < lab_velocities.size(); ++i)
+        for (std::size_t j = 0; j < energies.size(); ++j)
+            success = success && is_close(out_raw_view[i, j], reference_raw_view[i, j], tol);
+
+    return success;
 }
 
 } // namespace
 
 int main()
 {
-
+    assert(iso_iso_energy_differential_rate_is_correct_for_const_dist());
 }
