@@ -121,14 +121,37 @@ auto constant_dist_constant_resp_energy_differential_rate(
 
     const zdm::quantity event_rate_prefactor_numerator
         = dm_energy_density*dm_electron_cross_section*zdm::intpow<4>(q_max);
-    const zdm::quantity event_rate_prefactor_denominator
-        = (1.0*zdm::planck_constant*zdm::speed_of_light_in_vacuum)*(2.0*zdm::fine_structure_constant)
-            *target_mass_density*dm_mass
+    static_assert(zdm::QuantityOf<decltype(event_rate_prefactor_numerator), zdm::energy*zdm::number_density*zdm::cross_section*zdm::intpow<4>(zdm::mass*zdm::speed)>);
+
+    const zdm::quantity non_constant_part = target_mass_density*dm_mass
             *zdm::intpow<2>(zdm::reduced_mass_of(dm_mass, 1.0*zdm::electron_mass))*max_dm_speed;
+    constexpr auto non_constant_part_spec = zdm::number_density*zdm::intpow<4>(zdm::mass)*zdm::speed;
+    static_assert(
+        zdm::QuantityOf<decltype(non_constant_part),
+        non_constant_part_spec>);
+
+    const zdm::quantity constant_part = (1.0*zdm::planck_constant*zdm::speed_of_light_in_vacuum)*(2.0*zdm::fine_structure_constant);
+    constexpr auto constant_part_spec = zdm::energy*zdm::duration*zdm::speed;
+    static_assert(
+        zdm::QuantityOf<decltype(constant_part),
+        constant_part_spec>);
+
+    const zdm::quantity event_rate_prefactor_denominator
+        = constant_part*non_constant_part;
+    constexpr auto event_rate_prefactor_denominator_spec = non_constant_part_spec*constant_part_spec;
+    static_assert(
+        zdm::QuantityOf<decltype(event_rate_prefactor_denominator),
+        event_rate_prefactor_denominator_spec>);
+    // static_assert(
+    //     zdm::QuantityOf<decltype(event_rate_prefactor_denominator),
+    //     zdm::number_density*zdm::intpow<4>(zdm::mass)*zdm::intpow<2>(zdm::speed)*zdm::energy*zdm::duration>);
+
     const zdm::quantity event_rate_prefactor
         = event_rate_prefactor_numerator/event_rate_prefactor_denominator;
+    static_assert(
+        zdm::QuantityOf<decltype(event_rate_prefactor),
+        zdm::energy_differential_rate_per_unit_mass>);
 
-    static_assert(zdm::QuantityOf<decltype(event_rate_prefactor), zdm::energy_differential_rate_per_unit_mass>);
     return event_rate_prefactor*integrated_weighted_radon_transform;
 }
 
