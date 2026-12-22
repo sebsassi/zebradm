@@ -112,7 +112,7 @@ FetchContent_Declare(
     mp-units
     SOURCE_SUBDIR src
     GIT_REPOSITORY https://github.com/mpusz/mp-units.git
-    GIT_TAG b6492f31d37ea282170426d82d3104525460081e
+    GIT_TAG 68e5ee21eaac084cebfd9730a1b0032df7aa4c69
     FIND_PACKAGE_ARGS NAMES mp-units
 )
 

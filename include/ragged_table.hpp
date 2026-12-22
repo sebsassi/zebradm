@@ -62,7 +62,7 @@ public:
         return std::max(1UL, m_offsets.size()) - 1;
     }
 
-    [[nodiscard]] std::span<const size_type> offsets() const noexcept { return m_data.offsets(); }
+    [[nodiscard]] std::span<const size_type> offsets() const noexcept { return m_offsets; }
 
     void clear()
     {

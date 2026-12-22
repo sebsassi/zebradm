@@ -63,10 +63,7 @@ public:
         m_angle_integrator.resize(max_radon_order);
     }
 
-    template <
-        QuantityOf<energy_differential_rate_per_unit_mass> Rate
-    >
-    [[nodiscard]] zest::DynamicMDSpan<Rate, 2> energy_differential_rate(
+    decltype(auto) energy_differential_rate(
         IsotropicRadonMomentSpan<const double, MomentSet::identity> velocity_dist_moments,
         QuantityOf<speed> auto max_speed,
         QuantityOf<mass> auto dm_mass,
@@ -77,14 +74,14 @@ public:
         QuantityOf<mass_density> auto target_density,
         const contiguous_quantity_range_of<velocity> auto& lab_velocities,
         const contiguous_quantity_range_of<energy> auto& energies,
-        zest::DynamicMDSpan<Rate, 2> out)
+        contiguous_quantity_tensor_of<energy_differential_rate_per_unit_mass, 2> auto&& out)
     {
         assert(
-            max_speed > 0                   // distribution must have finite support
-            && dm_mass > 0                  // DM must be massive and not exotic
-            && dm_energy_density >= 0       // No negative energies, but zero density is fine
-            && max_momentum_transfer > 0    // respose must have support
-            && target_density > 0);         // target is ordinary matter
+            max_speed > zero                   // distribution must have finite support
+            && dm_mass > zero                  // DM must be massive and not exotic
+            && dm_energy_density >= zero       // No negative energies, but zero density is fine
+            && max_momentum_transfer > zero    // respose must have support
+            && target_density > zero);         // target is ordinary matter
 
         assert(target_response.extent(0) == energies.size());
         assert(
@@ -107,23 +104,22 @@ public:
             const quantity lab_speed = lab_velocities[i].magnitude();
             generate_optimal_momentum_grid(
                     lab_speed, energies, max_speed, max_momentum_transfer, dm_mass);
+            calculate_shells(energies, dm_mass, inv_max_speed, max_momentum_transfer);
             evaluate_aiwrt(
-                    velocity_dist_moments, inv_max_speed, max_speed,
-                    dm_mass,
+                    velocity_dist_moments, inv_max_speed,
                     target_response,
-                    lab_speed, energies,
-                    prefactor, out[i]);
+                    lab_speed, energies);
             apply_integration_measure();
 
+            using Rate = std::remove_cvref_t<decltype(out)>::value_type;
             for (std::size_t j = 0; j < energies.size(); ++j)
                 out[i, j] = (prefactor*util::sum(m_aiwrt_grid[j])).in(Rate::unit);
         }
+
+        return out;
     }
 
-    template <
-        QuantityOf<energy_differential_rate_per_unit_mass> Rate
-    >
-    [[nodiscard]] zest::DynamicMDSpan<Rate, 2> energy_differential_rate(
+    decltype(auto) energy_differential_rate(
         IsotropicRadonMomentSpan<const double, MomentSet::identity> velocity_dist_moments,
         QuantityOf<speed> auto max_speed,
         QuantityOf<mass> auto dm_mass,
@@ -134,13 +130,13 @@ public:
         QuantityOf<mass_density> auto target_density,
         const contiguous_quantity_range_of<velocity> auto& lab_velocities,
         const contiguous_quantity_range_of<energy> auto& energies,
-        zest::DynamicMDSpan<Rate, 2> out)
+        contiguous_quantity_tensor_of<energy_differential_rate_per_unit_mass, 2> auto&& out)
     {
         assert(
-            max_speed > 0                   // distribution must have finite support
-            && dm_mass > 0                  // DM must be massive and not exotic
-            && dm_energy_density >= 0       // No negative energies, but zero density is fine
-            && target_density > 0);         // target is ordinary matter
+            max_speed > zero                   // distribution must have finite support
+            && dm_mass > zero                  // DM must be massive and not exotic
+            && dm_energy_density >= zero       // No negative energies, but zero density is fine
+            && target_density > zero);         // target is ordinary matter
 
         assert(max_momentum_transfers.size() == energies.size());
         assert(target_response.extent(0) == energies.size());
@@ -161,9 +157,9 @@ public:
             const quantity lab_speed = lab_velocities[i].magnitude();
             generate_optimal_momentum_grid(
                     lab_speed, energies, max_speed, max_momentum_transfers, dm_mass);
+            calculate_shells(energies, dm_mass, inv_max_speed, max_momentum_transfers);
             evaluate_aiwrt(
-                    velocity_dist_moments, inv_max_speed, max_speed,
-                    dm_mass,
+                    velocity_dist_moments, inv_max_speed,
                     target_response,
                     lab_speed, energies);
             apply_integration_measure();
@@ -176,9 +172,12 @@ public:
                         max_speed, dm_mass, dm_energy_density, target_density,
                         dm_electron_cross_section, max_momentum_transfers[j]);
 
+                using Rate = std::remove_cvref_t<decltype(out)>::value_type;
                 out[i, j] = (prefactor*util::sum(m_aiwrt_grid[j])).in(Rate::unit);
             }
         }
+
+        return out;
     }
 
     /*
@@ -194,7 +193,7 @@ public:
         QuantityOf<momentum_transfer> auto max_momentum_transfer,
         QuantityOf<mass> auto dm_mass)
     {
-        assert(max_momentum_transfer > 0 && dm_mass > 0);
+        assert(max_momentum_transfer > zero && dm_mass > zero);
 
         m_shell_grid.clear();
 
@@ -207,7 +206,7 @@ public:
         const auto normalized_momentum_lo
             = static_cast<double>((inv_max_momentum*momentum_lo).in(mpu::one));
         const auto normalized_momentum_hi
-            = static_cast<double>((inv_max_momentum*momentum_lo).in(mpu::one));
+            = static_cast<double>((inv_max_momentum*momentum_hi).in(mpu::one));
 
         const double normalized_momentum_lo_sq = intpow<2>(normalized_momentum_lo);
         const double normalized_momentum_hi_sq = intpow<2>(normalized_momentum_hi);
@@ -233,9 +232,9 @@ public:
         QuantityOf<mass> auto dm_mass)
     {
         assert(energies.size() == max_momentum_transfers.size());
-        assert(dm_mass > 0);
+        assert(dm_mass > zero);
         for (auto max_momentum_transfer : max_momentum_transfers)
-            assert(max_momentum_transfer > 0);
+            assert(max_momentum_transfer > zero);
 
         m_shell_grid.clear();
 
@@ -269,19 +268,13 @@ public:
     }
 
 private:
-    template <
-        QuantityOf<energy_differential_rate_per_unit_mass> Rate
-    >
-    [[nodiscard]] zest::DynamicMDSpan<Rate, 2> evaluate_aiwrt(
+    void evaluate_aiwrt(
         IsotropicRadonMomentSpan<const double, MomentSet::identity> velocity_dist_moments,
         QuantityOf<inverse(speed)> auto inv_max_speed,
-        QuantityOf<speed> auto max_speed,
-        QuantityOf<mass> auto dm_mass,
         IsotropicZernikeVectorSpan<const double> target_response,
         QuantityOf<speed> auto lab_speed,
         contiguous_quantity_range_of<energy> auto energies)
     {
-        calculate_shells(energies, dm_mass, max_speed);
         m_aiwrt_grid.reshape<RaggedTable<double>::offset_source>(m_shell_grid.offsets());
         m_angle_integrator.integrate(
                 velocity_dist_moments,
@@ -328,7 +321,7 @@ private:
         QuantityOf<cross_section> auto dm_electron_cross_section,
         QuantityOf<momentum_transfer> auto max_momentum_transfer) noexcept
     {
-        assert(dm_mass > 0 && target_density > 0);
+        assert(dm_mass > zero && target_density > zero);
 
         constexpr quantity const_denominator
             = 2.0*codata2022::fine_structure_constant
@@ -496,28 +489,61 @@ private:
         }
     }
 
-    template <QuantityOf<energy> Energy>
     void calculate_shells(
-        std::span<const Energy> energies,
+        const contiguous_quantity_range_of<energy> auto& energies,
         QuantityOf<mass> auto dm_mass,
-        QuantityOf<speed> auto max_speed,
-        QuantityOf<momentum_transfer> auto max_momentum_transfer) noexcept
+        QuantityOf<inverse(speed)> auto inv_max_speed,
+        const contiguous_quantity_range_of<momentum_transfer> auto& max_momentum_transfers) noexcept
     {
-        assert(dm_mass > 0 && max_speed > 0);
+        assert(dm_mass > zero);
 
-        const quantity inverted_half_mass = 0.5/dm_mass;
-        const quantity mass_factor = max_momentum_transfer/max_speed;
+        // Lots of things are inverted to minimize the amount of division
+        // operations in loops.
+        const quantity inv_momentum_exchange_limit = 0.5*inv_max_speed/dm_mass;
 
         m_shell_grid.reshape<RaggedTable<double>::offset_source>(m_normalized_momentum_grid.offsets());
         for (std::size_t i = 0; i < energies.size(); ++i)
         {
-            assert(energies[i] >= 0);
+            assert(energies[i] >= zero);
+            const auto inv_normalized_momentum_exchange_limit
+                = static_cast<double>((0.5*max_momentum_transfers[i]*inv_momentum_exchange_limit).in(mpu::one));
+            const quantity inv_max_energy = inv_max_speed/max_momentum_transfers[i];
+            const auto normalized_energy = static_cast<double>((energies[i]*inv_max_energy).in(mpu::one));
             std::span<const double> normalized_momenta = m_normalized_momentum_grid[i];
             std::span<double> shells = m_shell_grid[i];
             for (std::size_t j = 0; j < normalized_momenta.size(); ++i)
                 shells[j] = static_cast<double>(
-                        (normalized_momenta[j]*inverted_half_mass
-                            + energies[i]/normalized_momenta[j])*mass_factor);
+                        normalized_momenta[j]*inv_normalized_momentum_exchange_limit
+                            + normalized_energy/normalized_momenta[j]);
+        }
+    }
+
+    void calculate_shells(
+        const contiguous_quantity_range_of<energy> auto& energies,
+        QuantityOf<mass> auto dm_mass,
+        QuantityOf<inverse(speed)> auto inv_max_speed,
+        QuantityOf<momentum_transfer> auto max_momentum_transfer) noexcept
+    {
+        assert(dm_mass > zero);
+
+        // Lots of things are inverted to minimize the amount of division
+        // operations in loops.
+        const quantity inv_momentum_exchange_limit = 0.5*inv_max_speed/dm_mass;
+        const auto inv_normalized_momentum_exchange_limit
+            = static_cast<double>((0.5*max_momentum_transfer*inv_momentum_exchange_limit).in(mpu::one));
+        const quantity inv_max_energy = inv_max_speed/max_momentum_transfer;
+
+        m_shell_grid.reshape<RaggedTable<double>::offset_source>(m_normalized_momentum_grid.offsets());
+        for (std::size_t i = 0; i < energies.size(); ++i)
+        {
+            assert(energies[i] >= zero);
+            const auto normalized_energy = static_cast<double>((energies[i]*inv_max_energy).in(mpu::one));
+            std::span<const double> normalized_momenta = m_normalized_momentum_grid[i];
+            std::span<double> shells = m_shell_grid[i];
+            for (std::size_t j = 0; j < normalized_momenta.size(); ++i)
+                shells[j] = static_cast<double>(
+                        normalized_momenta[j]*inv_normalized_momentum_exchange_limit
+                            + normalized_energy/normalized_momenta[j]);
         }
     }
 

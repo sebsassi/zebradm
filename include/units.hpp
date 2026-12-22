@@ -29,6 +29,8 @@ SOFTWARE.
 #include <mp-units/systems/si.h>
 #include <mp-units/math.h>
 #include <mp-units/systems/isq.h>
+#include <zest/shape_concepts.hpp>
+#include <zest/shape.hpp>
 
 #include "concepts.hpp"
 #include "mp-units/systems/si/constants.h"
@@ -46,11 +48,13 @@ using namespace mp_units::hep;
 
 namespace si = mp_units::si;
 
+inline constexpr auto zero = mpu::zero;
+
 QUANTITY_SPEC(linear_momentum, momentum, mpu::quantity_tensor_order::vector);
 QUANTITY_SPEC(momentum_transfer, momentum, mpu::non_negative);
 QUANTITY_SPEC(energy_density, energy*number_density);
 QUANTITY_SPEC(mass_density, mass*number_density);
-QUANTITY_SPEC(energy_differential_rate_per_unit_mass, mpu::inverse(energy*duration*mass));
+QUANTITY_SPEC(energy_differential_rate_per_unit_mass, mpu::dimensionless/(energy*duration*mass));
 
 // Extra time units that are not defined by mp_units::hep
 inline constexpr struct minute: mpu::named_unit<"min", mpu::mag<60>*second> {} minute;
@@ -104,6 +108,13 @@ template <typename QRange, auto QSpec>
 concept contiguous_quantity_range_of
     = std::ranges::contiguous_range<QRange>
         && QuantityOf<std::ranges::range_value_t<QRange>, QSpec>;
+
+template <typename QTensor, auto QSpec, std::size_t rank>
+concept contiguous_quantity_tensor_of
+    = zest::shaped_contiguous_buffer_of<
+            QTensor,
+            typename std::remove_cvref_t<QTensor>::value_type, zest::DynamicTensorShape<rank>>
+        && QuantityOf<typename std::remove_cvref_t<QTensor>::value_type, QSpec>;
 
 // Linear algebra operations on vectors and matrices with units.
 namespace la
