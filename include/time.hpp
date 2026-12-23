@@ -1109,7 +1109,7 @@ ut1_from_utc(const DateTime& time) noexcept
 
     // Force conversion from `int64_t` to `double`. This will lose precision
     // for times about 300000 years after epoch.
-    return time_since_epoch<epoch>(time).template force_in<double>();
+    return time_since_epoch<epoch>(time).template in<double>(mpu::truncated);
 }
 
 /**

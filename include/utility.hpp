@@ -660,7 +660,8 @@ auto mul_inplace(std::span<Q1> a, std::span<const Q2> b) noexcept
 */
 template <zest::representable_as<double> T>
 constexpr void
-linspace(std::span<T>& interval, T start, T stop) noexcept
+linspace(std::ranges::random_access_range auto&& interval, T start, T stop) noexcept
+    requires std::same_as<std::ranges::range_value_t<std::remove_cvref_t<decltype(interval)>>, T>
 {
     if (interval.size() == 0) return;
     if (interval.size() == 1)

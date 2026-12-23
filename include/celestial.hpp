@@ -298,7 +298,7 @@ private:
         const QuantityOf<velocity> auto& peculiar_velocity) noexcept
     {
         return peculiar_velocity
-            + la::Vector{0.0, circular_speed.numerical_value(), 0.0}*velocity_type::unit;
+            + la::Vector{0.0, circular_speed.numerical_value_in(circular_speed.unit), 0.0}*velocity_type::unit;
     }
 
     rigid_transform_type m_transform;

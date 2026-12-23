@@ -94,27 +94,39 @@ constexpr auto ka = millennium;
 
 } // namespace unit_symbols
 
-template <typename QRange, auto QSpec>
+template <typename Q, auto QSpec_or_character>
+concept quantity_of = mpu::QuantityOf<Q, QSpec_or_character>;
+
+template <typename Q, auto QSpec, mpu::quantity_tensor_order character>
+concept tensor_quantity_of = quantity_of<Q, QSpec> && mpu::RepresentationOf<typename mpu::rep_for<Q>, character>;
+
+template <typename Q, auto QSpec>
+concept scalar_quantity_of = tensor_quantity_of<Q, QSpec, mpu::quantity_tensor_order::scalar>;
+
+template <typename Q, auto QSpec>
+concept vector_quantity_of = tensor_quantity_of<Q, QSpec, mpu::quantity_tensor_order::vector>;
+
+template <typename QRange, auto QSpec_or_character>
 concept quantity_range_of
     = std::ranges::range<QRange>
-        && QuantityOf<std::ranges::range_value_t<QRange>, QSpec>;
+        && quantity_of<std::ranges::range_value_t<QRange>, QSpec_or_character>;
 
-template <typename QRange, auto QSpec>
+template <typename QRange, auto QSpec_or_character>
 concept random_access_quantity_range_of
     = std::ranges::random_access_range<QRange>
-        && QuantityOf<std::ranges::range_value_t<QRange>, QSpec>;
+        && quantity_of<std::ranges::range_value_t<QRange>, QSpec_or_character>;
 
-template <typename QRange, auto QSpec>
+template <typename QRange, auto QSpec_or_character>
 concept contiguous_quantity_range_of
     = std::ranges::contiguous_range<QRange>
-        && QuantityOf<std::ranges::range_value_t<QRange>, QSpec>;
+        && quantity_of<std::ranges::range_value_t<QRange>, QSpec_or_character>;
 
-template <typename QTensor, auto QSpec, std::size_t rank>
+template <typename QTensor, auto QSpec_or_character, std::size_t rank>
 concept contiguous_quantity_tensor_of
     = zest::shaped_contiguous_buffer_of<
             QTensor,
             typename std::remove_cvref_t<QTensor>::value_type, zest::DynamicTensorShape<rank>>
-        && QuantityOf<typename std::remove_cvref_t<QTensor>::value_type, QSpec>;
+        && quantity_of<typename std::remove_cvref_t<QTensor>::value_type, QSpec_or_character>;
 
 // Linear algebra operations on vectors and matrices with units.
 namespace la

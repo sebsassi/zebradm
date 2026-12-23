@@ -48,7 +48,7 @@ namespace zdm::dist
 template <typename T>
 concept bounded_distribution = requires (const T& dist)
     {
-        { dist.normalization() } -> QuantityOf<inverse(pow<3>(speed))>;
+        { dist.normalization() } -> QuantityOf<mpu::dimensionless/pow<3>(speed)>;
         { dist.max_velocity() } -> QuantityOf<speed>;
     };
 
@@ -63,7 +63,7 @@ template <typename T>
 concept anisotropic = requires (
         const T& dist, const quantity<velocity[T::velocity_unit], la::Vector<double, 3>>& v)
     {
-        { dist(velocity) } -> QuantityOf<inverse(pow<3>(speed))>;
+        { dist(v) } -> QuantityOf<mpu::dimensionless/pow<3>(speed)>;
     };
 
 /**
@@ -78,7 +78,7 @@ template <typename T>
 concept isotropic = requires (
         const T& dist, const quantity<speed[T::velocity_unit], double>& v)
     {
-        { dist(velocity) } -> QuantityOf<inverse(pow<3>(speed))>;
+        { dist(v) } -> QuantityOf<mpu::dimensionless/pow<3>(speed)>;
     };
 
 /**
@@ -121,19 +121,21 @@ public:
     constexpr Scaled(const Distribution& distribution): m_distribution{distribution} {}
 
     [[nodiscard]] constexpr double
-    operator()(double v) noexcept requires isotropic<Distribution>
+    operator()(double v) const noexcept
+        requires isotropic<Distribution>
     {
         const speed_type vmax = m_distribution.max_velocity();
         return static_cast<double>(
-            (util::intpow<3>(vmax)*m_distribution(v*vmax))).in(one));
+            (util::intpow<3>(vmax)*m_distribution(v*vmax)).in(mpu::one));
     }
 
     [[nodiscard]] constexpr double
-    operator()(const la::Vector<double, 3>& v) noexcept requires anisotropic<Distribution>
+    operator()(const la::Vector<double, 3>& v) const noexcept
+        requires anisotropic<Distribution>
     {
         const speed_type vmax = m_distribution.max_velocity();
         return static_cast<double>(
-            (util::intpow<3>(vmax)*m_distribution(velocity(v*vmax))).in(one));
+            (util::intpow<3>(vmax)*m_distribution(velocity(v*vmax))).in(mpu::one));
     }
 
     [[nodiscard]] constexpr speed_type
@@ -277,6 +279,7 @@ public:
 
     using velocity_type = quantity<velocity[velocity_unit], la::Vector<double, 3>>;
     using speed_type = quantity<speed[velocity_unit], double>;
+    using normalization_type = quantity<mpu::one/pow<3>(speed[velocity_unit]), double>;
 
     constexpr STIG() = default;
     constexpr STIG(
@@ -286,8 +289,8 @@ public:
         m_max_speed{max_speed.template in<double>(velocity_unit)},
         m_norm{normalization(velocity_dispersion, max_speed)} {}
 
-    [[nodiscard]] constexpr quantity<inverse(pow<3>(speed[velocity_unit]))>
-    operator()(QuantityOf<speed> auto v) noexcept
+    [[nodiscard]] constexpr quantity<mpu::one/pow<3>(speed[velocity_unit])>
+    operator()(scalar_quantity_of<speed> auto v) const noexcept
     {
         return m_norm*std::exp(-static_cast<double>((v/m_velocity_dispersion).in(zdm::one)));
 
@@ -311,14 +314,14 @@ public:
         return m_velocity_dispersion;
     }
 
-    [[nodiscard]] constexpr quantity<inverse(pow<3>(speed[velocity_unit]))>
+    [[nodiscard]] constexpr normalization_type
     normalization() const noexcept
     {
         return m_norm;
     }
 
 private:
-    [[nodiscard]] static constexpr quantity<inverse(pow<3>(speed[velocity_unit]))>
+    [[nodiscard]] static constexpr normalization_type
     normalization(
         QuantityOf<speed> auto vdisp, QuantityOf<speed> auto vesc) noexcept
     {

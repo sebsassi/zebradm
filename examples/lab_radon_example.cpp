@@ -24,6 +24,9 @@ SOFTWARE.
 #include <print>
 #include <vector>
 
+#include <mp-units/framework.h>
+#include <mp-units/utility/cartesian_vector.h>
+
 #include "zest/zernike_glq_transformer.hpp"
 
 #include "celestial.hpp"
@@ -46,50 +49,6 @@ constexpr double distribution_norm(
 {
     return 1.0;
 }
-
-class SHM
-{
-public:
-    constexpr SHM(
-        zdm::QuantityOf<zdm::speed> auto vdisp, zdm::QuantityOf<zdm::speed> auto vesc) noexcept:
-        m_velocity_dispersion{vdisp.template in<double>(km/s)},
-        m_escape_velocity{vesc.template in<double>(km/s)},
-        m_norm{normalization(vdisp, vesc)} {}
-
-    [[nodiscard]] constexpr double
-    operator()(zdm::QuantityOf<zdm::speed> auto v) noexcept
-    {
-        return m_norm*std::exp(-static_cast<double>((v/m_velocity_dispersion).in(zdm::one)));
-
-    }
-
-    [[nodiscard]] constexpr zdm::quantity<zdm::speed[km/s]>
-    escape_velocity() const noexcept
-    {
-        return m_escape_velocity;
-    }
-
-    [[nodiscard]] constexpr zdm::quantity<zdm::speed[km/s]>
-    velocity_dispersion() const noexcept
-    {
-        return m_velocity_dispersion;
-    }
-
-private:
-    [[nodiscard]] static constexpr double
-    normalization(zdm::QuantityOf<zdm::speed> auto vdisp, zdm::QuantityOf<zdm::speed> auto vesc) noexcept
-    {
-        const double ratio = static_cast<double>((vesc.template in<double>()/vdisp.template in<double>()).in(zdm::one));
-        constexpr double standard_gaussian_norm = zdm::intpow<3>(std::numbers::inv_sqrtpi/std::numbers::sqrt2);
-        const double gaussian_norm = standard_gaussian_norm*ratio;
-        const double trunc_term = std::erf(ratio) - (2.0*std::numbers::inv_sqrtpi)*ratio*std::exp(-zdm::intpow<2>(ratio));
-        return gaussian_norm/trunc_term;
-    }
-
-    zdm::quantity<zdm::speed[km/s]> m_velocity_dispersion;
-    zdm::quantity<zdm::speed[km/s]> m_escape_velocity;
-    double m_norm;
-};
 
 [[maybe_unused]]
 void print_to_file(const char* fname, zest::DynamicMDSpan<const double, 2> array)
@@ -115,19 +74,12 @@ void print_to_stdout(zest::DynamicMDSpan<const double, 2> array)
 }
 
 // Arbitrary mock target response for demonstration.
-static constexpr qmax = zdm::momentum_transfer(30.0*keV/c);
-double response(zdm::quantity<zdm::energy[eV]> energy, zdm::quantity<zdm::momentum_transfer[keV/c]> q)
-{
-    const double q_norm = static_cast<double>(q/qmax);
-    const double e_norm = static_cast<double>(energy/zdm::energy(50.0*eV));
-    return std::exp(-e_norm)*zdm::intpow<2>(1.0 - q_norm);
-}
+static constexpr zdm::quantity qmax = zdm::momentum_transfer(30.0*keV/c);
 
-template <zdm::QuantityOf<zdm::duration> Duration>
 zest::DynamicMDArray<double, 2> radon_transform(
     std::size_t dist_order, zdm::dist::StandardHaloModel velocity_distribution,
     zdm::quantity<zdm::mass[GeV/c2]> dm_mass,
-    std::span<zdm::quantity<zdm::duration[d]>> times, zdm::quantity<zdm::energy[eV]> emax,
+    std::span<zdm::quantity<zdm::duration[zdm::si::milli<zdm::second>]>> times, zdm::quantity<zdm::energy[eV]> emax,
     zdm::quantity<zdm::momentum_transfer[keV/c]> qmax,
     zdm::quantity<zdm::mass_density[g/cm3]> target_density)
 {
@@ -147,9 +99,9 @@ zest::DynamicMDArray<double, 2> radon_transform(
         = zdm::dist::zernike_transform(zdm::dist::Scaled{velocity_distribution}, dist_order);
 
     const zdm::RadonMomentArray velocity_dist_moments
-        = zdm::RadonTransformer{}.evaluate_transformed_moments(dist_expansion);
+        = zdm::RadonTransformer<zdm::DistType::iso, zdm::MomentSet::identity>{}.evaluate_transformed_moments(dist_expansion);
 
-    std::vector<zdm::quantity<zdm::energy[eV]>> energies = zdm::linspace(zdm::energy(0.0*eV), emax, 30);
+    std::vector<zdm::quantity<zdm::energy[eV]>> energies = zdm::util::linspace(zdm::energy(0.0*eV), emax, 30);
 
     zest::DynamicMDArray<double, 2> out{vlab.size(), energies.size()};
 
@@ -191,7 +143,7 @@ int main([[maybe_unused]] int argc, char** argv)
     auto times = zdm::time::ut1_interval<zdm::time::j2000_utc>(start_date, end_date, ntime, "%Y-%m-%d").value();
 
     const auto out = radon_transform(
-        dist_order, SHM{vmax, vdisp}, dm_mass, std::span(times), emax, qmax, target_density);
+        dist_order, zdm::dist::StandardHaloModel{vmax, vdisp}, dm_mass, std::span(times), emax, qmax, target_density);
 
     //const char* fname = "lab_radon_example.dat";
     //print_to_file(fname, out);
